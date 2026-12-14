@@ -310,6 +310,92 @@ WHERE blocking_session_id <> 0;
 */
 
 
+    /* ============================================================
+ALTERNATIVE E-COMMERCE BLOCKING PRACTICE: TWO CHECKOUTS
+============================================================
+
+Two customers try to buy the same product at nearly the same time.
+Window 1 reserves one item but keeps its transaction open. Window 2
+tries to reserve the same product and must wait for the row lock.
+
+Use ProductID = 1 and make sure its StockQuantity is greater than zero.
+Open THREE query windows.
+============================================================ */
+
+/*
+WINDOW 1 - FIRST CHECKOUT
+
+USE EcommerceDB;
+
+BEGIN TRANSACTION;
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity - 1
+WHERE ProductID = 1
+  AND StockQuantity > 0;
+
+IF @@ROWCOUNT = 0
+    PRINT 'No stock available for the first checkout.';
+ELSE
+    PRINT 'First checkout reserved one item; transaction is still open.';
+
+-- Leave the transaction open so it keeps the product row locked.
+*/
+
+/*
+WINDOW 2 - SECOND CHECKOUT
+
+USE EcommerceDB;
+
+BEGIN TRANSACTION;
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity - 1
+WHERE ProductID = 1
+  AND StockQuantity > 0;
+
+IF @@ROWCOUNT = 0
+    PRINT 'No stock available for the second checkout.';
+ELSE
+    PRINT 'Second checkout reserved one item.';
+
+SELECT ProductID, ProductName, StockQuantity
+FROM dbo.Products
+WHERE ProductID = 1;
+
+-- This update waits while Window 1 holds the lock.
+-- After Window 1 rolls back, this transaction continues.
+-- Run ROLLBACK TRANSACTION in Window 2 to restore the sample stock.
+*/
+
+/*
+WINDOW 3 - FIND THE BLOCKING SESSION
+
+USE EcommerceDB;
+
+SELECT
+    session_id,
+    blocking_session_id,
+    wait_type,
+    wait_time,
+    command
+FROM sys.dm_exec_requests
+WHERE blocking_session_id <> 0;
+*/
+
+/*
+EXERCISE ORDER
+1. Run the Window 1 code and leave its transaction open.
+2. Run the Window 2 code; its UPDATE should wait.
+3. Run the Window 3 query to identify the blocker.
+4. In Window 1, run: ROLLBACK TRANSACTION;
+5. Window 2 should continue. Review its result.
+6. In Window 2, run: ROLLBACK TRANSACTION;
+
+Both rollbacks leave the product stock unchanged after the exercise.
+*/
+
+
 /* ============================================================
 DEADLOCK PRACTICE
 ============================================================
