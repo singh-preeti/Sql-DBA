@@ -1,62 +1,49 @@
 /*
 ======================================================================
-BEGINNER E-COMMERCE DBA PRACTICAL LAB (SSMS)
+BEGINNER E-COMMERCE DBA PRACTICAL LAB
 ======================================================================
 
-This lab is the e-commerce version of the beginner BankingDB lab.
-
-It creates a small online-store database with customers, products,
-orders, and order items. It demonstrates basic DBA inspection,
-backup/recovery, database integrity, transactions, and monitoring.
+This simple lab teaches beginner DBA tasks using SQL Server and SSMS.
+It follows the same steps as the Banking DBA Practical Lab, using
+customers and products for the examples.
 
 Before starting:
-1. Use a training SQL Server instance, not production.
-2. Open this file in SSMS and execute it section by section.
-3. Before the backup step, create C:\SQLLab\Backups on the SQL Server
-   computer and allow the SQL Server service account to write there.
-4. This script creates EcommerceDB if it does not already exist. It does
-   not delete the database or existing customer/order data.
+1. Open SQL Server Management Studio.
+2. Connect to a training SQL Server instance.
+3. Create the folder C:\SQLLab\Backups on the SQL Server computer.
+4. Execute this file section by section.
+
+Before running the backup section:
+- Create C:\SQLLab\Backups on the SQL Server computer.
+- Grant the SQL Server service account Modify permission on C:\SQLLab\Backups.
+- The SQL Server service in this training environment is MSSQLSERVER.
+
+Do not run this lab on a production database.
 ======================================================================
 */
 
-
 /* ------------------------------------------------
 STEP 1: Check the SQL Server instance
-
-@@SERVERNAME shows the instance name.
-@@VERSION shows SQL Server version and platform details.
 ------------------------------------------------ */
 
 SELECT
     @@SERVERNAME AS ServerName,
-    @@VERSION AS Version;
+    @@VERSION AS SQLServerVersion;
 GO
-
-
-/* ------------------------------------------------
-STEP 2: Check databases on this SQL Server
-
-Look for EcommerceDB and confirm its status and recovery model.
------------------------------------------------- */
 
 SELECT
     name,
     state_desc,
-    recovery_model_desc,
-    compatibility_level
-FROM sys.databases
-ORDER BY name;
+    recovery_model_desc
+FROM sys.databases;
 GO
 
 
 /* ------------------------------------------------
-STEP 3: Create the e-commerce database if needed
-
-DB_ID returns NULL when the named database does not exist.
-This makes the script safe to rerun without creating it twice.
+STEP 2: Create the e-commerce database
 ------------------------------------------------ */
 
-IF DB_ID(N'EcommerceDB') IS NULL
+IF DB_ID('EcommerceDB') IS NULL
 BEGIN
     CREATE DATABASE EcommerceDB;
     PRINT 'EcommerceDB was created.';
@@ -72,10 +59,10 @@ GO
 
 
 /* ------------------------------------------------
-STEP 4: Set and check the recovery model
+STEP 3: Set the recovery model
 
-FULL supports transaction-log backups and point-in-time recovery when
-regular log backups are also taken.
+FULL = saves transaction log information for recovery.
+SIMPLE = automatically removes old transaction log information.
 ------------------------------------------------ */
 
 ALTER DATABASE EcommerceDB
@@ -86,142 +73,66 @@ SELECT
     name,
     recovery_model_desc
 FROM sys.databases
-WHERE name = N'EcommerceDB';
+WHERE name = 'EcommerceDB';
 GO
 
 
 /* ------------------------------------------------
-STEP 5: Create the e-commerce tables
-
-Customers stores shopper information.
-Products stores items for sale and current stock.
-Orders stores each customer purchase.
-OrderItems stores the products and quantities in each order.
-
-Primary keys uniquely identify rows. Foreign keys connect related rows.
+STEP 4: Create e-commerce tables
 ------------------------------------------------ */
 
-IF OBJECT_ID(N'dbo.Customers', N'U') IS NULL
+IF OBJECT_ID('dbo.Customers') IS NULL
 BEGIN
     CREATE TABLE dbo.Customers
     (
-        CustomerID INT IDENTITY(1,1) NOT NULL
-            CONSTRAINT PK_EcommerceCustomers PRIMARY KEY,
+        CustomerID INT IDENTITY(1,1) PRIMARY KEY,
         CustomerName NVARCHAR(100) NOT NULL,
-        Email NVARCHAR(200) NOT NULL
-            CONSTRAINT UQ_EcommerceCustomers_Email UNIQUE,
-        CreatedAt DATETIME2 NOT NULL
-            CONSTRAINT DF_EcommerceCustomers_CreatedAt DEFAULT (SYSDATETIME())
+        Email NVARCHAR(100) NULL
     );
 END;
 GO
 
-IF OBJECT_ID(N'dbo.Products', N'U') IS NULL
+IF OBJECT_ID('dbo.Products') IS NULL
 BEGIN
     CREATE TABLE dbo.Products
     (
-        ProductID INT IDENTITY(1,1) NOT NULL
-            CONSTRAINT PK_EcommerceProducts PRIMARY KEY,
-        SKU VARCHAR(30) NOT NULL
-            CONSTRAINT UQ_EcommerceProducts_SKU UNIQUE,
-        ProductName NVARCHAR(150) NOT NULL,
-        UnitPrice DECIMAL(10,2) NOT NULL,
-        StockQuantity INT NOT NULL,
-        CONSTRAINT CK_EcommerceProducts_UnitPrice CHECK (UnitPrice >= 0),
-        CONSTRAINT CK_EcommerceProducts_Stock CHECK (StockQuantity >= 0)
-    );
-END;
-GO
-
-IF OBJECT_ID(N'dbo.Orders', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.Orders
-    (
-        OrderID INT IDENTITY(1,1) NOT NULL
-            CONSTRAINT PK_EcommerceOrders PRIMARY KEY,
-        CustomerID INT NOT NULL,
-        OrderDate DATETIME2 NOT NULL
-            CONSTRAINT DF_EcommerceOrders_OrderDate DEFAULT (SYSDATETIME()),
-        OrderStatus VARCHAR(20) NOT NULL
-            CONSTRAINT DF_EcommerceOrders_OrderStatus DEFAULT ('Pending'),
-        TotalAmount DECIMAL(12,2) NOT NULL
-            CONSTRAINT DF_EcommerceOrders_TotalAmount DEFAULT (0),
-        CONSTRAINT FK_EcommerceOrders_Customers
-            FOREIGN KEY (CustomerID) REFERENCES dbo.Customers(CustomerID),
-        CONSTRAINT CK_EcommerceOrders_TotalAmount CHECK (TotalAmount >= 0)
-    );
-END;
-GO
-
-IF OBJECT_ID(N'dbo.OrderItems', N'U') IS NULL
-BEGIN
-    CREATE TABLE dbo.OrderItems
-    (
-        OrderItemID INT IDENTITY(1,1) NOT NULL
-            CONSTRAINT PK_EcommerceOrderItems PRIMARY KEY,
-        OrderID INT NOT NULL,
-        ProductID INT NOT NULL,
-        Quantity INT NOT NULL,
-        UnitPrice DECIMAL(10,2) NOT NULL,
-        CONSTRAINT FK_EcommerceOrderItems_Orders
-            FOREIGN KEY (OrderID) REFERENCES dbo.Orders(OrderID),
-        CONSTRAINT FK_EcommerceOrderItems_Products
-            FOREIGN KEY (ProductID) REFERENCES dbo.Products(ProductID),
-        CONSTRAINT CK_EcommerceOrderItems_Quantity CHECK (Quantity > 0),
-        CONSTRAINT CK_EcommerceOrderItems_UnitPrice CHECK (UnitPrice >= 0)
+        ProductID INT IDENTITY(1,1) PRIMARY KEY,
+        ProductName NVARCHAR(100) NOT NULL,
+        Price DECIMAL(18,2) NOT NULL,
+        StockQuantity INT NOT NULL
     );
 END;
 GO
 
 
 /* ------------------------------------------------
-STEP 6: Add sample customers and products
-
-These IF NOT EXISTS checks prevent duplicate sample rows when the script
-is run again.
+STEP 5: Add sample e-commerce records
 ------------------------------------------------ */
 
-IF NOT EXISTS
-(
-    SELECT 1
-    FROM dbo.Customers
-    WHERE Email = N'alex@example.com'
-)
+IF NOT EXISTS (SELECT 1 FROM dbo.Customers)
+BEGIN
     INSERT dbo.Customers (CustomerName, Email)
-    VALUES (N'Alex Morgan', N'alex@example.com');
+    VALUES
+        ('Alex Morgan', 'alex@example.com'),
+        ('Jamie Lee', 'jamie@example.com');
 
-IF NOT EXISTS
-(
-    SELECT 1
-    FROM dbo.Customers
-    WHERE Email = N'jamie@example.com'
-)
-    INSERT dbo.Customers (CustomerName, Email)
-    VALUES (N'Jamie Lee', N'jamie@example.com');
-
-IF NOT EXISTS (SELECT 1 FROM dbo.Products WHERE SKU = 'SKU-LAPTOP-001')
-    INSERT dbo.Products (SKU, ProductName, UnitPrice, StockQuantity)
-    VALUES ('SKU-LAPTOP-001', N'Everyday Laptop', 799.99, 25);
-
-IF NOT EXISTS (SELECT 1 FROM dbo.Products WHERE SKU = 'SKU-MOUSE-001')
-    INSERT dbo.Products (SKU, ProductName, UnitPrice, StockQuantity)
-    VALUES ('SKU-MOUSE-001', N'Wireless Mouse', 24.99, 100);
-
-IF NOT EXISTS (SELECT 1 FROM dbo.Products WHERE SKU = 'SKU-BAG-001')
-    INSERT dbo.Products (SKU, ProductName, UnitPrice, StockQuantity)
-    VALUES ('SKU-BAG-001', N'Laptop Bag', 49.99, 40);
+    INSERT dbo.Products (ProductName, Price, StockQuantity)
+    VALUES
+        ('Laptop', 799.99, 25),
+        ('Wireless Mouse', 24.99, 100);
+END;
 GO
 
-SELECT * FROM dbo.Customers;
-SELECT * FROM dbo.Products;
+SELECT *
+FROM dbo.Customers;
+
+SELECT *
+FROM dbo.Products;
 GO
 
 
 /* ------------------------------------------------
-STEP 7: Check database files
-
-Shows the logical names, file types, physical paths, and sizes of the
-current database files.
+STEP 6: Inspect database files
 ------------------------------------------------ */
 
 SELECT
@@ -234,198 +145,239 @@ GO
 
 
 /* ------------------------------------------------
-STEP 8: Back up EcommerceDB
+STEP 7: Take a full backup
 
-The folder must exist on the SQL Server computer, and the SQL Server
-service account must have write permission to it.
+The backup folder must exist before you run this step.
 ------------------------------------------------ */
 
 BACKUP DATABASE EcommerceDB
-TO DISK = N'C:\SQLLab\Backups\EcommerceDB_Full.bak'
+TO DISK = 'C:\SQLLab\Backups\EcommerceDB_Full.bak'
 WITH
-    NAME = N'EcommerceDB Full Backup',
+    NAME = 'EcommerceDB Full Backup',
     INIT,
     STATS = 10;
 GO
 
 
 /* ------------------------------------------------
-STEP 9: Verify the backup file
-
-VERIFYONLY checks that SQL Server can read the backup set.
-It does not replace a full restore test.
+STEP 8: Check that the backup is valid
 ------------------------------------------------ */
 
 RESTORE VERIFYONLY
-FROM DISK = N'C:\SQLLab\Backups\EcommerceDB_Full.bak';
+FROM DISK = 'C:\SQLLab\Backups\EcommerceDB_Full.bak';
 GO
 
 
 /* ------------------------------------------------
-OPTIONAL STEP: Restore a training copy
+OPTIONAL STEP 9: Restore the database
 
-Uncomment the block to restore the backup under a separate database name.
-This does not replace EcommerceDB. The destination folder must exist and
-the SQL Server service account must be able to write to it.
+This creates a second database for practice.
+It does not replace the original EcommerceDB.
 ------------------------------------------------ */
 
 /*
 RESTORE DATABASE EcommerceDB_Restore
-FROM DISK = N'C:\SQLLab\Backups\EcommerceDB_Full.bak'
-WITH
-    MOVE N'EcommerceDB' TO N'C:\SQLLab\Backups\EcommerceDB_Restore.mdf',
-    MOVE N'EcommerceDB_log' TO N'C:\SQLLab\Backups\EcommerceDB_Restore_log.ldf',
-    REPLACE,
-    STATS = 10;
+FROM DISK = 'C:\SQLLab\Backups\EcommerceDB_Full.bak'
+WITH REPLACE;
 */
 
 
 /* ------------------------------------------------
-STEP 10: Check database integrity
-
-DBCC CHECKDB checks the database for structural and consistency errors.
+STEP 10: Run a database integrity check
 ------------------------------------------------ */
 
-DBCC CHECKDB(N'EcommerceDB');
+DBCC CHECKDB('EcommerceDB');
 GO
 
 
 /* ------------------------------------------------
-STEP 11: Place a sample order using a transaction
+STEP 11: Try COMMIT
 
-The transaction:
-1. Selects a sample customer and product.
-2. Checks and reduces stock.
-3. Creates an order and order item.
-4. Commits all changes together.
-
-If a step fails, the CATCH block rolls back the transaction so the
-database is not left with a partial order.
+This simulates a purchase of one laptop and one mouse.
+COMMIT saves both stock changes.
 ------------------------------------------------ */
-
-DECLARE @CustomerID INT;
-DECLARE @ProductID INT;
-DECLARE @Quantity INT = 2;
-DECLARE @UnitPrice DECIMAL(10,2);
-DECLARE @StockQuantity INT;
-DECLARE @OrderID INT;
-
-SELECT TOP (1) @CustomerID = CustomerID
-FROM dbo.Customers
-WHERE Email = N'alex@example.com';
-
-SELECT TOP (1)
-    @ProductID = ProductID,
-    @UnitPrice = UnitPrice,
-    @StockQuantity = StockQuantity
-FROM dbo.Products
-WHERE SKU = 'SKU-LAPTOP-001';
-
-IF @CustomerID IS NULL OR @ProductID IS NULL
-BEGIN
-    THROW 50001, 'Sample customer or product is missing.', 1;
-END;
-
-IF @StockQuantity < @Quantity
-BEGIN
-    THROW 50002, 'Not enough stock to place the sample order.', 1;
-END;
-
-BEGIN TRY
-    BEGIN TRANSACTION;
-
-    UPDATE dbo.Products
-    SET StockQuantity = StockQuantity - @Quantity
-    WHERE ProductID = @ProductID
-      AND StockQuantity >= @Quantity;
-
-    IF @@ROWCOUNT = 0
-    BEGIN
-        THROW 50003, 'Stock changed; the order was not placed.', 1;
-    END;
-
-    INSERT dbo.Orders (CustomerID, OrderStatus, TotalAmount)
-    VALUES
-        (@CustomerID, 'Paid', @UnitPrice * @Quantity);
-
-    SET @OrderID = CONVERT(INT, SCOPE_IDENTITY());
-
-    INSERT dbo.OrderItems (OrderID, ProductID, Quantity, UnitPrice)
-    VALUES (@OrderID, @ProductID, @Quantity, @UnitPrice);
-
-    COMMIT TRANSACTION;
-    PRINT 'Sample order committed successfully.';
-END TRY
-BEGIN CATCH
-    IF @@TRANCOUNT > 0
-        ROLLBACK TRANSACTION;
-
-    THROW;
-END CATCH;
-GO
-
-SELECT
-    o.OrderID,
-    c.CustomerName,
-    p.ProductName,
-    oi.Quantity,
-    oi.UnitPrice,
-    o.TotalAmount,
-    o.OrderStatus
-FROM dbo.Orders o
-JOIN dbo.Customers c ON c.CustomerID = o.CustomerID
-JOIN dbo.OrderItems oi ON oi.OrderID = o.OrderID
-JOIN dbo.Products p ON p.ProductID = oi.ProductID
-ORDER BY o.OrderID DESC;
-GO
-
-SELECT ProductID, ProductName, StockQuantity
-FROM dbo.Products
-WHERE SKU = 'SKU-LAPTOP-001';
-GO
-
-
-/* ------------------------------------------------
-STEP 12: Demonstrate ROLLBACK
-
-This temporarily reduces product stock. The first SELECT shows the
-temporary value. ROLLBACK cancels the update; the last SELECT shows the
-original value again.
------------------------------------------------- */
-
-DECLARE @DemoProductID INT;
-
-SELECT @DemoProductID = ProductID
-FROM dbo.Products
-WHERE SKU = 'SKU-MOUSE-001';
 
 BEGIN TRANSACTION;
 
 UPDATE dbo.Products
 SET StockQuantity = StockQuantity - 1
-WHERE ProductID = @DemoProductID;
+WHERE ProductID = 1;
 
-SELECT ProductID, ProductName, StockQuantity AS TemporaryStock
-FROM dbo.Products
-WHERE ProductID = @DemoProductID;
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity - 1
+WHERE ProductID = 2;
 
-ROLLBACK TRANSACTION;
+COMMIT TRANSACTION;
 GO
 
-SELECT ProductID, ProductName, StockQuantity AS StockAfterRollback
+SELECT ProductID, ProductName, StockQuantity
 FROM dbo.Products
-WHERE SKU = 'SKU-MOUSE-001';
+ORDER BY ProductID;
 GO
 
 
 /* ------------------------------------------------
-STEP 13: Review current wait statistics
+STEP 12: Try ROLLBACK
 
-Wait statistics are cumulative since SQL Server started. Treat them as
-clues and compare changes over time rather than diagnosing from one total.
+ROLLBACK cancels the stock change.
 ------------------------------------------------ */
 
-SELECT TOP (10)
+BEGIN TRANSACTION;
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity - 1
+WHERE ProductID = 1;
+
+-- Check the temporary result.
+SELECT ProductID, ProductName, StockQuantity
+FROM dbo.Products
+WHERE ProductID = 1;
+
+-- Cancel the change.
+ROLLBACK TRANSACTION;
+GO
+
+SELECT ProductID, ProductName, StockQuantity
+FROM dbo.Products
+WHERE ProductID = 1;
+GO
+
+
+/* ============================================================
+BLOCKING PRACTICE
+============================================================
+
+Open THREE query windows in SSMS.
+
+Window 1: holder
+Window 2: waiter
+Window 3: investigation
+============================================================ */
+
+/*
+WINDOW 1 - HOLDER
+
+USE EcommerceDB;
+
+BEGIN TRANSACTION;
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity - 1
+WHERE ProductID = 1;
+
+-- Leave this transaction open.
+-- Do not click COMMIT or ROLLBACK yet.
+*/
+
+/*
+WINDOW 2 - WAITER
+
+USE EcommerceDB;
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity + 1
+WHERE ProductID = 1;
+
+-- This query will wait while Window 1 holds the lock.
+*/
+
+/*
+WINDOW 3 - INVESTIGATION
+
+USE EcommerceDB;
+
+SELECT
+    session_id,
+    blocking_session_id,
+    wait_type,
+    wait_time,
+    command
+FROM sys.dm_exec_requests
+WHERE blocking_session_id <> 0;
+
+-- After finding the blocking session:
+-- Return to Window 1 and run ROLLBACK TRANSACTION;
+*/
+
+
+/* ============================================================
+DEADLOCK PRACTICE
+============================================================
+
+Open TWO query windows in SSMS.
+
+Do the steps slowly and in this order.
+============================================================ */
+
+/*
+WINDOW 1 - STEP 1
+
+USE EcommerceDB;
+
+BEGIN TRANSACTION;
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity - 1
+WHERE ProductID = 1;
+*/
+
+/*
+WINDOW 2 - STEP 1
+
+USE EcommerceDB;
+
+BEGIN TRANSACTION;
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity - 1
+WHERE ProductID = 2;
+*/
+
+/*
+WINDOW 1 - STEP 2
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity + 1
+WHERE ProductID = 2;
+
+-- This query waits for Product 2.
+*/
+
+/*
+WINDOW 2 - STEP 2
+
+UPDATE dbo.Products
+SET StockQuantity = StockQuantity + 1
+WHERE ProductID = 1;
+
+-- SQL Server should detect a deadlock.
+
+-- In the window that still has a transaction:
+-- COMMIT TRANSACTION;
+
+-- In the victim window:
+-- ROLLBACK TRANSACTION;
+*/
+
+
+/* ------------------------------------------------
+STEP 13: View deadlock information
+
+In SSMS Object Explorer:
+1. Expand Management.
+2. Expand Extended Events.
+3. Expand Sessions.
+4. Open system_health.
+5. Search for xml_deadlock_report.
+6. Open the deadlock graph.
+------------------------------------------------ */
+
+
+/* ------------------------------------------------
+STEP 14: Capture current wait statistics
+------------------------------------------------ */
+
+SELECT TOP 10
     wait_type,
     waiting_tasks_count,
     wait_time_ms
@@ -436,10 +388,7 @@ GO
 
 
 /* ------------------------------------------------
-STEP 14: Check currently active requests
-
-Shows currently running requests, their waits, and whether another
-session is blocking them.
+STEP 15: Check active queries
 ------------------------------------------------ */
 
 SELECT
@@ -456,10 +405,7 @@ GO
 
 
 /* ------------------------------------------------
-STEP 15: Enable Query Store
-
-Query Store keeps query and plan history to help investigate performance
-changes over time.
+STEP 16: Enable Query Store
 ------------------------------------------------ */
 
 ALTER DATABASE EcommerceDB
@@ -476,16 +422,30 @@ GO
 
 
 /* ------------------------------------------------
-STEP 16: Basic e-commerce database health check
+STEP 17: PerfMon
+
+Press Windows + R.
+Type perfmon and press Enter.
+
+Open Performance Monitor and add:
+- Processor: % Processor Time
+- Memory: Available MBytes
+- PhysicalDisk: Avg. Disk sec/Read
+- PhysicalDisk: Avg. Disk sec/Write
+- SQL Server: Batch Requests/sec
+------------------------------------------------ */
+
+
+/* ------------------------------------------------
+STEP 18: Simple beginner health check
 ------------------------------------------------ */
 
 SELECT
     name AS DatabaseName,
     state_desc AS DatabaseStatus,
-    recovery_model_desc AS RecoveryModel,
-    compatibility_level AS CompatibilityLevel
+    recovery_model_desc AS RecoveryModel
 FROM sys.databases
-WHERE name = N'EcommerceDB';
+WHERE name = 'EcommerceDB';
 GO
 
 SELECT
@@ -498,7 +458,7 @@ FROM sys.dm_exec_requests
 WHERE blocking_session_id <> 0;
 GO
 
-SELECT TOP (10)
+SELECT
     wait_type,
     wait_time_ms
 FROM sys.dm_os_wait_stats
@@ -506,12 +466,25 @@ WHERE wait_type NOT LIKE 'SLEEP%'
 ORDER BY wait_time_ms DESC;
 GO
 
-SELECT
-    p.SKU,
-    p.ProductName,
-    p.StockQuantity
-FROM dbo.Products p
-ORDER BY p.ProductName;
-GO
 
-PRINT 'Beginner EcommerceDB DBA lab completed.';
+/* ============================================================
+LAB REPORT
+
+Write your answers in a separate document:
+
+1. What is the SQL Server name and version?
+2. Is EcommerceDB ONLINE?
+3. What recovery model is configured?
+4. Did the full backup complete successfully?
+5. Did RESTORE VERIFYONLY succeed?
+6. Did DBCC CHECKDB show any error?
+7. What happened during the COMMIT example?
+8. What happened during the ROLLBACK example?
+9. Which session was blocking the other session?
+10. How was the deadlock cycle identified?
+11. Which wait type was highest?
+12. What operational risk was found?
+13. What action would you take first?
+============================================================ */
+
+PRINT 'Beginner E-commerce DBA lab completed.';
