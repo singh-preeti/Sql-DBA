@@ -143,6 +143,16 @@ SELECT
 FROM sys.database_files;
 GO
 
+/* after execution onluy .mdf and .ldf file is shown so to create secondary (.ndf) file you can use beloow command */
+
+    ALTER DATABASE EcommerceDB
+ADD FILE(
+    NAME = EcommerceDB_Secondary,
+    FILENAME = 'C:\Program Files\Microsoft SQL Server\MSSQL16.MSSQLSERVER\MSSQL\DATA\EcommerceDB.ndf',
+    SIZE = 8MB,
+    MAXSIZE = 100MB,
+    FILEGROWTH = 5MB
+    );
 
 /* ------------------------------------------------
 STEP 7: Take a full backup
