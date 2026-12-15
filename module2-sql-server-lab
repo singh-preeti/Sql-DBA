@@ -190,6 +190,59 @@ FROM dbo.Orders
 WHERE CustomerID = 1;
 GO
 
+
+
+
+
+/* ------------------------------------------------
+STEP 5: What are statistics?
+
+Statistics are a small summary of how values are distributed in a
+column. SQL Server uses them to estimate how many rows will match.
+
+This histogram shows the distribution of CustomerID values in the
+index. Compare the common customer with the less common customer in the
+actual plans from the previous step.
+------------------------------------------------ */
+
+DBCC SHOW_STATISTICS ('dbo.Orders', 'IX_Orders_CustomerID')
+WITH HISTOGRAM;
+GO
+
+
+/* ------------------------------------------------
+STEP 6: Rewrite a date search to be SARGable
+
+SARGable means SQL Server can use an index efficiently to search a
+column. Applying YEAR() to the column can make that harder.
+
+The two queries below ask for the same orders from 2024. The second
+compares OrderDate directly to a start and end date.
+
+First create a date index, then compare the plans and logical reads.
+------------------------------------------------ */
+
+CREATE NONCLUSTERED INDEX IX_Orders_OrderDate
+ON dbo.Orders (OrderDate)
+INCLUDE (OrderTotal);
+GO
+/* Poor logic*/
+SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
+FROM dbo.Orders
+WHERE YEAR(OrderDate) = 2024;
+GO
+/* Rich folmula*/
+SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
+FROM dbo.Orders
+WHERE OrderDate >= '2024-01-01'
+  AND OrderDate <  '2025-01-01';
+GO
+
+/*
+Check that both queries return the same result. See whether the range
+version uses an Index Seek and whether logical reads are lower.
+*/
+
 SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
 FROM dbo.Orders
 WHERE CustomerID = 77;
