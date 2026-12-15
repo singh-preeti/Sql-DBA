@@ -1,1 +1,95 @@
 
+USE EcommerceDB;
+GO
+
+
+/* ------------------------------------------------
+STEP 1: Prepare sample e-commerce data
+
+An Order is the order summary: who ordered, when, and the total.
+OrderItems contains the individual products and quantities in that order.
+One order can contain several items, so these two tables are related by
+OrderID.
+
+The sample is made up of fake orders. CustomerID 1 has many orders while
+CustomerID 77 has few. This lets us compare a common value with a rare one.
+
+The next commands recreate only these two lab tables.
+------------------------------------------------ */
+
+IF OBJECT_ID(N'dbo.OrderItems', N'U') IS NOT NULL
+    DROP TABLE dbo.OrderItems;
+
+IF OBJECT_ID(N'dbo.Orders', N'U') IS NOT NULL
+    DROP TABLE dbo.Orders;
+GO
+
+CREATE TABLE dbo.Orders
+(
+    OrderID INT IDENTITY(1,1) NOT NULL
+        CONSTRAINT PK_Orders PRIMARY KEY CLUSTERED,
+    CustomerID INT NOT NULL,
+    OrderDate DATE NOT NULL,
+    OrderStatus VARCHAR(20) NOT NULL,
+    OrderTotal DECIMAL(12,2) NOT NULL,
+    OrderNote NVARCHAR(100) NOT NULL
+);
+GO
+
+CREATE TABLE dbo.OrderItems
+(
+    OrderItemID INT IDENTITY(1,1) NOT NULL
+        CONSTRAINT PK_OrderItems PRIMARY KEY CLUSTERED,
+    OrderID INT NOT NULL,
+    ProductID INT NOT NULL,
+    Quantity INT NOT NULL,
+    UnitPrice DECIMAL(10,2) NOT NULL,
+    CONSTRAINT FK_OrderItems_Orders
+        FOREIGN KEY (OrderID) REFERENCES dbo.Orders(OrderID)
+);
+GO
+
+/*
+This block generates 10,000 simple test orders and a few items for each
+order. It is just lab-data setup; you do not need to memorize the number
+generation.
+*/
+
+;WITH Digits AS
+(
+    SELECT n FROM (VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9)) d(n)
+),
+Numbers AS
+(
+    SELECT ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
+    FROM Digits a
+    CROSS JOIN Digits b
+    CROSS JOIN Digits c
+    CROSS JOIN Digits d
+)
+INSERT dbo.Orders (CustomerID, OrderDate, OrderStatus, OrderTotal, OrderNote)
+SELECT
+    CASE WHEN n % 100 < 35 THEN 1 ELSE CONVERT(INT, (n % 99) + 2) END,
+    DATEADD(DAY, CONVERT(INT, (n - 1) % 1095), CONVERT(DATE, '2022-01-01')),
+    CASE
+        WHEN n % 20 = 0 THEN 'Pending'
+        WHEN n % 10 = 0 THEN 'Cancelled'
+        ELSE 'Shipped'
+    END,
+    CONVERT(DECIMAL(12,2), ((n * 37) % 20000) / 100.0 + 5.0),
+    N'Sample order ' + CONVERT(NVARCHAR(20), n)
+FROM Numbers;
+GO
+
+INSERT dbo.OrderItems (OrderID, ProductID, Quantity, UnitPrice)
+SELECT
+    o.OrderID,
+    CONVERT(INT, (o.OrderID % 20) + 1),
+    CONVERT(INT, (o.OrderID % 3) + 1),
+    CONVERT(DECIMAL(10,2), ((o.OrderID * 13) % 5000) / 100.0 + 1.0)
+FROM dbo.Orders AS o;
+GO
+
+SELECT COUNT(*) AS NumberOfOrders FROM dbo.Orders;
+SELECT COUNT(*) AS NumberOfOrderItems FROM dbo.OrderItems;
+GO
