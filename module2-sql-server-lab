@@ -136,3 +136,61 @@ SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
 FROM dbo.Orders
 WHERE CustomerID = 77;
 GO
+
+
+
+
+/* ------------------------------------------------
+STEP 4: What is an index, and when do we need one?
+
+An index is like the index at the back of a book: it helps SQL Server
+find rows without checking every row.
+
+Clustered index:
+  - The table's rows are stored in the order of its clustered key.
+  - A table can have only one clustered index.
+  - Here, OrderID is the clustered primary key.
+  - It is often a good choice for a stable, unique ID or range searches.
+
+Nonclustered index:
+  - A separate lookup structure that points to table rows.
+  - A table can have several nonclustered indexes.
+  - This example indexes CustomerID because the lab searches by it.
+
+Indexes are useful when queries often filter, join or sort by a column
+and plan/IO evidence shows expensive scans. Indexes use storage and make
+data changes a little slower, so do not add one to every column.
+
+The INCLUDE columns store the total and date in the index too. That can
+let this query get what it needs directly from the index.
+
+HOW TO SEE THESE INDEXES IN SSMS OBJECT EXPLORER
+1. In Object Explorer, expand Databases > EcommerceDB > Tables.
+2. Expand dbo.Orders, then expand its Indexes folder.
+3. PK_Orders is the clustered index.
+4. After running the commands below, IX_Orders_CustomerID is nonclustered.
+5. Right-click an index and choose Properties to inspect its type and keys.
+6. In the index properties, look at Included Columns as well.
+7. Repeat under dbo.OrderItems to see PK_OrderItems and IX_OrderItems_OrderID.
+
+If you do not see a new index, right-click the Indexes folder and select
+Refresh. The script creates the indexes; do not create them again by hand.
+Each table already has its one clustered index, so do not try to add a
+second clustered index.
+------------------------------------------------ */
+
+CREATE NONCLUSTERED INDEX IX_Orders_CustomerID
+ON dbo.Orders (CustomerID)
+INCLUDE (OrderTotal, OrderDate);
+GO
+
+/* Run the same queries again. Compare the plans and logical reads. */
+SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
+FROM dbo.Orders
+WHERE CustomerID = 1;
+GO
+
+SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
+FROM dbo.Orders
+WHERE CustomerID = 77;
+GO
