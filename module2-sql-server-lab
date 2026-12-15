@@ -247,3 +247,56 @@ SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
 FROM dbo.Orders
 WHERE CustomerID = 77;
 GO
+
+
+/* ------------------------------------------------
+STEP 7: Why do we JOIN Orders and OrderItems?
+
+Orders has the order summary. OrderItems has the products, quantities
+and item prices. To answer “What products and quantities were in this
+customer's orders?”, we need information from both tables.
+
+JOIN matches the rows using the shared OrderID:
+  - o is a short name (alias) for Orders.
+  - oi is a short name (alias) for OrderItems.
+
+This is a normal e-commerce use case, not an unnecessary extra step.
+------------------------------------------------ */
+
+CREATE NONCLUSTERED INDEX IX_OrderItems_OrderID
+ON dbo.OrderItems (OrderID);
+GO
+
+SELECT
+    o.OrderID,
+    o.OrderDate,
+    oi.ProductID,
+    oi.Quantity,
+    oi.UnitPrice,
+    oi.Quantity * oi.UnitPrice AS ItemTotal
+FROM dbo.Orders AS o
+JOIN dbo.OrderItems AS oi
+    ON o.OrderID = oi.OrderID
+WHERE o.CustomerID = 77
+ORDER BY o.OrderDate;
+GO
+
+/*
+In the plan, look for a Join operator. SQL Server may choose Nested Loops,
+Hash Match or Merge Join. It chooses based on its row estimates and the
+available indexes. The query result should show order details for the
+selected customer.
+
+Nested Loops:
+For each matching order, SQL Server looks up its order items. This often
+works well when there are only a few orders and OrderItems has an index
+on OrderID.
+
+Hash Match:
+SQL Server builds an in-memory lookup from one input and compares it
+with the other input. This can work well for larger sets that are not
+already sorted. It needs memory and can spill to tempdb if memory is short.
+
+Neither join type is automatically bad. SQL Server chooses one using its
+row estimates. In the actual plan, click the Join operator to see details.
+*/
