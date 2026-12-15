@@ -93,3 +93,46 @@ GO
 SELECT COUNT(*) AS NumberOfOrders FROM dbo.Orders;
 SELECT COUNT(*) AS NumberOfOrderItems FROM dbo.OrderItems;
 GO
+
+
+
+/* ------------------------------------------------
+STEP 2: Turn on the plan and timing information
+
+An execution plan is SQL Server's recipe for running a query.
+
+In SSMS:
+  - Press Ctrl+M to include the actual plan, then execute a query.
+  - Press Ctrl+L to see an estimated plan without running the query.
+  - Open the Messages tab to see IO and time information.
+
+Estimated rows are how many rows SQL Server expects. Actual rows are how
+many rows the query really returned. A large difference can lead SQL
+Server to choose an inefficient plan.
+------------------------------------------------ */
+
+SET STATISTICS IO ON;
+SET STATISTICS TIME ON;
+GO
+
+
+/* ------------------------------------------------
+STEP 3: Run a query before adding a search index
+
+This asks, “How many orders did this customer place, and what was the
+total sales amount?”
+
+There is not yet an index on CustomerID, so SQL Server may scan many
+orders to find matches. Run both queries and compare their plans and
+logical reads in the Messages tab.
+------------------------------------------------ */
+
+SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
+FROM dbo.Orders
+WHERE CustomerID = 1;
+GO
+
+SELECT COUNT(*) AS OrderCount, SUM(OrderTotal) AS TotalSales
+FROM dbo.Orders
+WHERE CustomerID = 77;
+GO
