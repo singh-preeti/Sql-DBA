@@ -300,3 +300,52 @@ already sorted. It needs memory and can spill to tempdb if memory is short.
 Neither join type is automatically bad. SQL Server chooses one using its
 row estimates. In the actual plan, click the Join operator to see details.
 */
+
+
+
+/* ------------------------------------------------
+STEP 8: TOP, sorting and a possible Key Lookup
+
+TOP (1) means “return only the newest matching order.” SQL Server may
+use a row goal: it tries to find a small number of rows quickly.
+ORDER BY asks for newest first and may require a Sort.
+------------------------------------------------ */
+
+SELECT TOP (1)
+    OrderID, CustomerID, OrderDate, OrderTotal
+FROM dbo.Orders
+WHERE CustomerID = 1
+ORDER BY OrderDate DESC;
+GO
+
+/*
+A nonclustered index can help find a row, but it may not contain every
+requested column. SQL Server may then use a Key Lookup to fetch missing
+columns from the clustered table. Think of it as finding an entry in the
+index, then going back to the full row to fetch a missing detail.
+
+This index is intentionally narrow. The query requests OrderNote too,
+so look for a possible Key Lookup in the actual plan. The exact plan can
+vary; a scan is also sometimes cheaper.
+
+A few lookups can be fine. If a query performs many lookups and IO is high,
+consider returning fewer columns or a carefully designed index that
+includes the required columns. Do not add included columns without
+checking the plan and workload first.
+*/
+
+CREATE NONCLUSTERED INDEX IX_Orders_OrderStatus
+ON dbo.Orders (OrderStatus);
+GO
+
+SELECT OrderID, OrderStatus, OrderNote
+FROM dbo.Orders
+WHERE OrderStatus = 'Pending';
+GO
+
+/*
+Also look for Sort, warnings and spill warnings in actual plans. A spill
+means an operation needed more memory and used tempdb. No spill warning
+is normal when there is enough memory.
+*/
+
