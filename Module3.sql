@@ -160,6 +160,186 @@ END CATCH;
 GO
 
 
+
+-- Step 1: Declare table variable to store inserted OrderIDs
+
+DECLARE @InsertedOrderIDs TABLE
+(
+    OrderID INT PRIMARY KEY
+);
+
+BEGIN TRY
+
+    -- Step 2: Start transaction
+    BEGIN TRANSACTION;
+
+    -- Step 3: Generate numbers from 1 to 10000
+
+    ;WITH Digits AS
+    (
+        SELECT n
+        FROM (VALUES
+            (0),(1),(2),(3),(4),
+            (5),(6),(7),(8),(9)
+        ) d(n)
+    ),
+    Numbers AS
+    (
+        SELECT
+            ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
+        FROM Digits a
+        CROSS JOIN Digits b
+        CROSS JOIN Digits c
+        CROSS JOIN Digits d
+    )
+
+    -- Step 4: Insert 1000 test orders
+
+    INSERT INTO dbo.Orders
+    (
+        CustomerID,
+        OrderDate,
+        OrderStatus,
+        OrderTotal,
+        OrderNote
+    )
+    OUTPUT inserted.OrderID
+    INTO @InsertedOrderIDs (OrderID)
+
+    SELECT
+        77,
+        DATEADD(
+            DAY,
+            n % 365,
+            CONVERT(DATE, '2024-01-01')
+        ),
+        'Pending',
+        CONVERT(DECIMAL(12,2), 25.00 + (n % 500)),
+        N'Module 3 write test ' + CONVERT(NVARCHAR(10), n)
+
+    FROM Numbers
+    WHERE n <= 1000;
+
+
+    -- Step 5: Display number of inserted records
+
+    SELECT COUNT(*) AS InsertedRecords
+    FROM @InsertedOrderIDs;
+
+
+    -- Step 6: Update the same 1000 records
+
+    UPDATE o
+    SET
+        OrderStatus = 'Shipped',
+        OrderTotal = OrderTotal + 1.00
+
+    FROM dbo.Orders AS o
+
+    INNER JOIN @InsertedOrderIDs AS testRows
+        ON o.OrderID = testRows.OrderID;
+
+
+    -- Step 7: Display number of updated records
+
+    SELECT @@ROWCOUNT AS UpdatedRecords;
+
+
+    -- Step 8: Rollback all changes
+
+    ROLLBACK TRANSACTION;
+
+    PRINT 'Test completed. All INSERT and UPDATE changes rolled back.';
+
+END TRY
+
+BEGIN CATCH
+
+    -- Step 9: Handle errors
+
+    IF @@TRANCOUNT > 0
+        ROLLBACK TRANSACTION;
+
+    THROW;
+
+END CATCH;
+
+
+/*Generate an error during INSERT
+Scenario: We attempt to insert 1,000 orders, but deliberately insert NULL into the CustomerID column. 
+If CustomerID has a NOT NULL constraint, SQL Server generates an error.*/
+
+-- Step 1: Declare table variable
+
+DECLARE @InsertedOrderIDs TABLE
+(
+    OrderID INT PRIMARY KEY
+);
+
+BEGIN TRY
+
+    -- Step 2: Start transaction
+    BEGIN TRANSACTION;
+
+    PRINT 'Transaction Started';
+
+    -- Step 3: Attempt INSERT with deliberate error
+
+    INSERT INTO dbo.Orders
+    (
+        CustomerID,
+        OrderDate,
+        OrderStatus,
+        OrderTotal,
+        OrderNote
+    )
+    OUTPUT inserted.OrderID
+    INTO @InsertedOrderIDs (OrderID)
+
+    VALUES
+    (
+        NULL,  -- Deliberate error if CustomerID is NOT NULL
+        GETDATE(),
+        'Pending',
+        500.00,
+        'Testing error handling'
+    );
+
+    PRINT 'Insert Successful';
+
+    -- Step 4: Update records
+    UPDATE dbo.Orders
+    SET OrderStatus = 'Shipped'
+    WHERE OrderID IN
+    (
+        SELECT OrderID FROM @InsertedOrderIDs
+    );
+
+    -- Step 5: Commit if everything succeeds
+    COMMIT TRANSACTION;
+
+    PRINT 'Transaction Committed';
+
+END TRY
+
+BEGIN CATCH
+
+    PRINT 'ERROR OCCURRED';
+
+    PRINT ERROR_MESSAGE();
+
+    -- Step 6: Rollback transaction
+    IF @@TRANCOUNT > 0
+        ROLLBACK TRANSACTION;
+
+    PRINT 'Transaction Rolled Back';
+
+END CATCH;
+GO
+
+
+
+
 /* ------------------------------------------------
 STEP 4: Propose and create one candidate index
 
@@ -260,6 +440,8 @@ BEGIN CATCH
     THROW;
 END CATCH;
 GO
+
+
 
 
 /* ------------------------------------------------
